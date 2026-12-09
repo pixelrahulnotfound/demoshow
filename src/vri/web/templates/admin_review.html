@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Admin Review Queue — VRI{% endblock %}
+{% block content %}
+<h1>Admin Review Queue (<code>/admin/review</code>)</h1>
+<p class="muted">Borderline or high-value uncertain contributions routed for 1-click approve, reject, or annotation edit. Requires an Admin account.</p>
+
+<div id="queue-list" class="card">Loading review queue...</div>
+
+<h2 style="margin-top:24px;">Rights-Holder / DMCA Takedown Queue</h2>
+<div id="takedown-list" class="card">Loading takedowns...</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadAdmin() {
+  const qRes = await fetch("/v1/admin/review");
+  const qBox = document.getElementById("queue-list");
+  if (!qRes.ok) {
+    const err = await qRes.json().catch(() => ({}));
+    qBox.innerHTML = `<p style="color:var(--warn);">${err.detail || "Admin sign-in required."}</p>`;
+  } else {
+    const items = await qRes.json();
+    qBox.innerHTML = items.length ? items.map(item => `
+      <div style="padding:12px 0;border-bottom:1px solid var(--border);">
+        <div class="row" style="justify-content:space-between;">
+          <strong>${item.video.title} (${item.video.video_id})</strong>
+          <span class="pill pill-warn">Quality ${item.evaluation.overall_quality_score} · Novelty ${item.evaluation.novelty} · Rights ${item.evaluation.rights_eligibility}</span>
+        </div>
+        <p class="muted">Sequences: ${item.sequences_count} · Opted-in: ${item.consent ? item.consent.opted_in : false}</p>
+        <div class="row">
+          <button class="btn btn-good btn-sm" onclick="decide('${item.video.video_id}','approved')">Approve</button>
+          <button class="btn btn-secondary btn-sm" onclick="decide('${item.video.video_id}','edited_and_approved')">Edit Tags &amp; Approve</button>
+          <button class="btn btn-bad btn-sm" onclick="decide('${item.video.video_id}','rejected')">Reject</button>
+          <a class="btn btn-secondary btn-sm" href="/reports/${item.video.video_id}">Inspect Report</a>
+        </div>
+      </div>`).join("") : "<span class='muted'>Review queue is clear.</span>";
+  }
+
+  const tRes = await fetch("/v1/admin/takedowns");
+  const tBox = document.getElementById("takedown-list");
+  if (tRes.ok) {
+    const tds = await tRes.json();
+    tBox.innerHTML = tds.length ? tds.map(t => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <strong>${t.takedown_id}</strong> <span class="pill">${t.status}</span> — ${t.reporter_name} (${t.reporter_email})
+        <p class="muted">${t.reason}</p>
+        ${t.status === "open" ? `<div class="row">
+          <button class="btn btn-bad btn-sm" onclick="resolveTd('${t.takedown_id}','removed')">Execute Takedown</button>
+          <button class="btn btn-secondary btn-sm" onclick="resolveTd('${t.takedown_id}','dismissed')">Dismiss</button>
+        </div>` : ""}
+      </div>`).join("") : "<span class='muted'>No takedown reports.</span>";
+  }
+}
+async function decide(vid, decision) {
+  let body = { decision, notes: `Operator decision: ${decision}` };
+  if (decision === "edited_and_approved") {
+    const tagsRaw = prompt("Enter comma-separated curated tags:", "curated,product_demo,clear_ui");
+    if (!tagsRaw) return;
+    body.edited_tags = tagsRaw.split(",").map(s => s.trim()).filter(Boolean);
+  }
+  await fetch(`/v1/admin/review/${vid}`, {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  loadAdmin();
+}
+async function resolveTd(id, status) {
+  await fetch(`/v1/admin/takedowns/${id}/resolve`, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ status, resolution_notes: `Admin resolved as ${status}` })
+  });
+  loadAdmin();
+}
+loadAdmin();
+</script>
+{% endblock %}

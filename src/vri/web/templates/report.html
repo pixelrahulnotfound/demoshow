@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Analysis Report — VRI{% endblock %}
+{% block content %}
+<div id="report-root" class="card">Loading analysis report...</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const videoId = "{{ video_id }}";
+async function loadReport() {
+  const root = document.getElementById("report-root");
+  const res = await fetch(`/v1/videos/${videoId}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    root.innerHTML = `<p style="color:var(--bad);">${err.detail || "Please sign in to view this report."}</p>`;
+    return;
+  }
+  const r = await res.json();
+  const v = r.video;
+  const ev = r.evaluation;
+  const seqHtml = r.sequences.map(s => `
+    <div class="card" style="margin-top:12px;background:var(--surface-2);">
+      <div class="row" style="justify-content:space-between;">
+        <strong>#${s.sequence_index + 1} · ${s.creative_interpretation.narrative_role.toUpperCase()}</strong>
+        <span class="pill">${s.start_time}s – ${s.end_time}s (${s.duration_seconds}s) · Conf ${s.creative_interpretation.confidence}</span>
+      </div>
+      <div class="grid grid-2" style="margin-top:10px;">
+        <div>
+          <span class="pill">Observable Facts</span>
+          <p>${s.observable_facts.shot_description}</p>
+          <p class="muted">UI: ${s.observable_facts.ui_presentation} · Camera: ${s.observable_facts.camera_movement} · Zoom: ${s.observable_facts.zoom_effects} · Cursor: ${s.observable_facts.cursor_treatment}</p>
+        </div>
+        <div>
+          <span class="pill pill-good">Creative Interpretation</span>
+          <p><strong>Goal:</strong> ${s.creative_interpretation.communication_goal}</p>
+          <p><strong>Why it works:</strong> ${s.creative_interpretation.why_it_works}</p>
+          <p class="muted"><strong>Reuse:</strong> ${s.creative_interpretation.reusability_guidance}</p>
+          <p class="muted"><strong>Failure cases:</strong> ${s.creative_interpretation.limitations_and_failure_cases}</p>
+        </div>
+      </div>
+    </div>`).join("");
+
+  root.innerHTML = `
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <h1 style="margin:0;">${v.title}</h1>
+        <p class="muted">${v.source_platform} · ${v.duration_seconds}s · ${v.width}x${v.height} (${v.aspect_ratio}) · Source media retained: <strong>${v.provenance.source_media_retained}</strong></p>
+      </div>
+      <div class="row">
+        <span class="pill">${v.visibility}</span>
+        ${v.visibility !== "shared" ? `<button class="btn btn-good btn-sm" onclick="optInContribute()">Opt In to Shared Corpus (+15 cr)</button>` : `<span class="pill pill-good">In Shared Corpus</span>`}
+      </div>
+    </div>
+    ${ev ? `<div class="card" style="margin-top:12px;">
+      <h3>Evaluation Dimensions <span class="pill">${ev.triage_decision}</span> <span class="pill">${ev.human_review_decision}</span></h3>
+      <div class="row">
+        <span class="pill">Overall: ${ev.overall_quality_score}</span>
+        <span class="pill">Prod: ${ev.production_quality}</span>
+        <span class="pill">Story: ${ev.storytelling}</span>
+        <span class="pill">Clarity: ${ev.product_clarity}</span>
+        <span class="pill">Motion: ${ev.motion_design_execution}</span>
+        <span class="pill">Novelty: ${ev.novelty}</span>
+        <span class="pill">Rights: ${ev.rights_eligibility}</span>
+      </div>
+    </div>` : ""}
+    <h3 style="margin-top:18px;">Whisper Transcript</h3>
+    <pre>${v.full_transcript || "(No spoken transcript detected)"}</pre>
+    <h3>Timestamped Sequences (${r.sequences.length})</h3>
+    ${seqHtml}`;
+}
+async function optInContribute() {
+  const res = await fetch(`/v1/videos/${videoId}/consent`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ opted_in: true, rights_confirmed: true })
+  });
+  const data = await res.json();
+  alert(`Visibility: ${data.visibility} | Promoted: ${data.promoted_to_shared} | Reward: +${data.reward_credits_granted} credits`);
+  loadReport();
+}
+loadReport();
+</script>
+{% endblock %}

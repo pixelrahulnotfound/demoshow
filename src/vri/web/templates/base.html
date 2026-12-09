@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Video Reference Intelligence{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121931;
+      --surface-2: #192242;
+      --border: #28345e;
+      --text: #eef2ff;
+      --muted: #9aa7d0;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --good: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.55;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.92);
+      backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .nav {
+      max-width: 1180px; margin: 0 auto; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem;
+      background: rgba(99, 102, 241, 0.2); border: 1px solid var(--accent); color: #c7d2fe;
+    }
+    .nav-links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.9rem; align-items: center; }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+    .grid { display: grid; gap: 18px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .card h2, .card h3 { margin-top: 0; }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 15px; border-radius: 8px; border: 1px solid transparent;
+      background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+    .btn-good { background: var(--good); color: #052e16; }
+    .btn-bad { background: var(--bad); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0d1326; color: var(--text); font-size: 0.92rem;
+    }
+    input[type="checkbox"] { width: auto; margin-right: 6px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill-good { border-color: var(--good); color: #6ee7b7; }
+    .pill-warn { border-color: var(--warn); color: #fcd34d; }
+    .pill-bad { border-color: var(--bad); color: #fca5a5; }
+    .notice {
+      padding: 12px 14px; border-radius: 8px; border: 1px solid #334155;
+      background: rgba(34, 211, 238, 0.08); font-size: 0.86rem; color: #cffafe;
+    }
+    pre {
+      background: #070b16; border: 1px solid var(--border); padding: 12px;
+      border-radius: 8px; overflow-x: auto; font-size: 0.82rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+      display: none; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <a class="brand" href="/">
+        <span>VRI</span>
+        <span class="badge">v1.0.0</span>
+        <span style="font-weight:500;color:var(--muted);font-size:0.9rem;">Video Reference Intelligence</span>
+      </a>
+      <div class="nav-links">
+        <a href="/">Pricing</a>
+        <a href="/submit">Submit Video</a>
+        <a href="/explore">Search Explorer</a>
+        <a href="/dashboard">API Keys &amp; Billing</a>
+        <a href="/admin/review">Admin Review</a>
+        <a href="/takedowns">Rights / DMCA</a>
+        <span id="nav-auth-slot">
+          <button class="btn btn-secondary btn-sm" onclick="openAuthModal()">Sign In / Up</button>
+        </span>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="auth-modal" class="modal-backdrop">
+    <div class="card" style="width:100%;max-width:420px;">
+      <div class="row" style="justify-content:space-between;">
+        <h3 style="margin:0;">Account Access</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeAuthModal()">Close</button>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-sm" id="tab-login" onclick="setAuthTab('login')">Sign In</button>
+        <button class="btn btn-secondary btn-sm" id="tab-signup" onclick="setAuthTab('signup')">Create Account</button>
+      </div>
+      <form id="auth-form" onsubmit="submitAuth(event)" style="margin-top:10px;">
+        <div id="signup-extra" style="display:none;">
+          <label>Full Name</label>
+          <input id="auth-name" type="text" placeholder="Alex Rivera" />
+          <label>Team Workspace Name (Optional)</label>
+          <input id="auth-team" type="text" placeholder="Acme Studio" />
+        </div>
+        <label>Email</label>
+        <input id="auth-email" type="email" required placeholder="founder@company.com" />
+        <label>Password (min 8 chars)</label>
+        <input id="auth-password" type="password" required minlength="8" />
+        <p id="auth-error" class="muted" style="color:var(--bad);display:none;"></p>
+        <button type="submit" class="btn" style="width:100%;margin-top:14px;">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let authMode = "login";
+    function openAuthModal() { document.getElementById("auth-modal").classList.add("open"); }
+    function closeAuthModal() { document.getElementById("auth-modal").classList.remove("open"); }
+    function setAuthTab(mode) {
+      authMode = mode;
+      document.getElementById("signup-extra").style.display = mode === "signup" ? "block" : "none";
+      document.getElementById("tab-login").className = mode === "login" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+      document.getElementById("tab-signup").className = mode === "signup" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+    }
+    async function refreshUserNav() {
+      const slot = document.getElementById("nav-auth-slot");
+      try {
+        const res = await fetch("/v1/auth/me");
+        if (!res.ok) return;
+        const u = await res.json();
+        window.VRI_USER = u;
+        slot.innerHTML = `<span class="pill pill-good">${u.email} (${u.credits_balance} cr · ${u.tier})</span>
+          <button class="btn btn-secondary btn-sm" onclick="logout()">Sign Out</button>`;
+      } catch (_) {}
+    }
+    async function submitAuth(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("auth-error");
+      errEl.style.display = "none";
+      const email = document.getElementById("auth-email").value;
+      const password = document.getElementById("auth-password").value;
+      const body = authMode === "signup"
+        ? { email, password, full_name: document.getElementById("auth-name").value, team_name: document.getElementById("auth-team").value || null }
+        : { email, password };
+      const res = await fetch(`/v1/auth/${authMode}`, {
+        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || "Authentication failed.";
+        errEl.style.display = "block";
+        return;
+      }
+      closeAuthModal();
+      location.reload();
+    }
+    async function logout() {
+      await fetch("/v1/auth/logout", { method: "POST" });
+      location.reload();
+    }
+    refreshUserNav();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

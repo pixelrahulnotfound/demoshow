@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}API Keys & Billing — VRI{% endblock %}
+{% block content %}
+<h1>Developer Dashboard: API Keys &amp; Billing</h1>
+<div class="grid grid-2">
+  <div class="card">
+    <h3>Issued Platform API Keys (<code>vri_live_...</code>)</h3>
+    <form onsubmit="createKey(event)" class="row">
+      <input id="key-name" type="text" required placeholder="e.g. remotion-agent-prod" style="flex:1;" />
+      <button type="submit" class="btn btn-sm">Issue Key</button>
+    </form>
+    <pre id="new-key-banner" style="display:none;margin-top:10px;color:#6ee7b7;"></pre>
+    <div id="keys-list" class="muted" style="margin-top:12px;">Sign in to manage API keys.</div>
+  </div>
+
+  <div class="card">
+    <h3>Billing, Plans &amp; Credit Packs</h3>
+    <div class="row" style="margin-bottom:10px;">
+      <button class="btn btn-sm" onclick="checkout('subscription','pro')">Upgrade to Pro ($39/mo)</button>
+      <button class="btn btn-secondary btn-sm" onclick="checkout('subscription','api')">API Tier ($79/mo)</button>
+      <button class="btn btn-secondary btn-sm" onclick="checkout('credit_pack','pack_100')">Buy 100 Credits ($15)</button>
+    </div>
+    <div id="checkout-status" class="muted"></div>
+    <h4 style="margin-top:16px;">Credit Ledger</h4>
+    <div id="ledger-list" class="muted">Sign in to view ledger.</div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadDashboard() {
+  const kRes = await fetch("/v1/keys");
+  if (kRes.ok) {
+    const keys = await kRes.json();
+    document.getElementById("keys-list").innerHTML = keys.length
+      ? keys.map(k => `<div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+          <span><strong>${k.name}</strong> (<code>${k.key_prefix}...</code>) ${k.revoked ? '<span class="pill pill-bad">revoked</span>' : ''}</span>
+          ${!k.revoked ? `<button class="btn btn-bad btn-sm" onclick="revokeKey('${k.key_id}')">Revoke</button>` : ''}
+        </div>`).join("")
+      : "No API keys issued yet.";
+  }
+  const lRes = await fetch("/v1/billing/ledger");
+  if (lRes.ok) {
+    const data = await lRes.json();
+    document.getElementById("ledger-list").innerHTML = `<p>Balance: <strong>${data.credits_balance} credits</strong> (${data.tier})</p>` +
+      data.entries.map(e => `<div style="padding:4px 0;border-bottom:1px solid var(--border);">${e.delta >= 0 ? '+' + e.delta : e.delta} cr · ${e.reason} · bal ${e.balance_after}</div>`).join("");
+  }
+}
+async function createKey(e) {
+  e.preventDefault();
+  const res = await fetch("/v1/keys", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ name: document.getElementById("key-name").value })
+  });
+  const data = await res.json();
+  if (!res.ok) { alert(data.detail || "Sign in first."); return; }
+  const b = document.getElementById("new-key-banner");
+  b.style.display = "block";
+  b.textContent = `Save this key now (shown once):\n${data.api_key}`;
+  loadDashboard();
+}
+async function revokeKey(id) {
+  await fetch(`/v1/keys/${id}`, { method: "DELETE" });
+  loadDashboard();
+}
+async function checkout(item_type, plan_or_pack_id) {
+  const res = await fetch("/v1/billing/checkout", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ item_type, plan_or_pack_id })
+  });
+  const data = await res.json();
+  document.getElementById("checkout-status").innerHTML = res.ok
+    ? `Checkout session <code>${data.session_id}</code> (${data.mode}) — <a href="${data.checkout_url}">Continue</a>`
+    : `<span style="color:var(--bad);">${data.detail || "Sign in first."}</span>`;
+}
+loadDashboard();
+</script>
+{% endblock %}

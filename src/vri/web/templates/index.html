@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Video Reference Intelligence — Creative Reference Layer for Video Agents{% endblock %}
+{% block content %}
+<section class="card" style="background:linear-gradient(135deg,#121931,#182348);margin-bottom:22px;">
+  <span class="badge">Schema v1.0.0 · REST API + MCP Server</span>
+  <h1 style="font-size:2.1rem;margin:10px 0 8px;">The reference intelligence layer for agents and teams that create product demos.</h1>
+  <p class="muted" style="max-width:780px;font-size:1.02rem;">
+    Stop prompting video-generation agents with vague adjectives like "make it cinematic." Give them timestamped,
+    observable visual mechanics, Whisper-aligned audio pacing, creative explanations, and transferable design specs.
+  </p>
+  <div class="row" style="margin-top:16px;">
+    <a class="btn" href="/submit">Analyze a Video Reference</a>
+    <a class="btn btn-secondary" href="/explore">Explore Reference Corpus</a>
+    <a class="btn btn-secondary" href="/dashboard">Get Agent API Key</a>
+  </div>
+</section>
+
+<div class="grid grid-3" style="margin-bottom:24px;">
+  <div class="card">
+    <h3>1. Private Value First</h3>
+    <p class="muted">Upload an authorized MP4/MOV/WebM or submit a supported URL. Receive a full private timestamped analysis—even if you never opt into sharing.</p>
+  </div>
+  <div class="card">
+    <h3>2. Managed or BYOK</h3>
+    <p class="muted">Use platform-managed Whisper + Vision-Language credits seamlessly, or supply ephemeral BYOK keys on paid tiers for reduced credit cost. Zero media or key retention.</p>
+  </div>
+  <div class="card">
+    <h3>3. Contribute-to-Earn</h3>
+    <p class="muted">Explicitly opt in to share eligible derived creative knowledge. High-quality, novel references earn +15 bonus credits after automated &amp; human review.</p>
+  </div>
+</div>
+
+<h2>Transparent Pricing &amp; Credits</h2>
+<div class="grid grid-2" style="margin-bottom:24px;">
+  {% for p in plans %}
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <h3 style="margin:0;">{{ p.name }}</h3>
+      <span class="badge">${{ p.monthly_price_usd }}/mo</span>
+    </div>
+    <p class="muted">{{ p.description }}</p>
+    <div class="row">
+      <span class="pill">{{ p.included_monthly_credits }} credits/mo</span>
+      {% if p.allow_byok %}<span class="pill pill-good">BYOK Enabled</span>{% endif %}
+      {% if p.allow_team_workspace %}<span class="pill pill-good">Private Team Corpus</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<h3>Pay-As-You-Go Credit Packs &amp; Metering</h3>
+<div class="card">
+  <div class="grid grid-3">
+    {% for c in packs %}
+    <div style="border:1px solid var(--border);border-radius:8px;padding:12px;">
+      <strong>{{ c.name }}</strong> — ${{ c.price_usd }}
+      <p class="muted" style="margin:4px 0 0;">{{ c.description }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted" style="margin-top:12px;">
+    Metering: Managed Analysis = 10 cr/min · BYOK Analysis = 2 cr/min · Retrieval Query = 1 cr · Design Spec Export = 2 cr · Approved Contribution Reward = +15 cr.
+  </p>
+</div>
+{% endblock %}

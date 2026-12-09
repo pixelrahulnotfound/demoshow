@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Submit Video Reference — VRI{% endblock %}
+{% block content %}
+<h1>Submit a Video Reference</h1>
+<div class="notice" style="margin-bottom:18px;">
+  <strong>Processing &amp; Privacy Disclosure:</strong>
+  Media is processed by Whisper (speech-to-text) and a Vision-Language analyzer inside an ephemeral TTL workspace.
+  Source video files and raw frames are automatically deleted after analysis (zero default retention).
+  Optional BYOK keys are used in memory only and never logged or stored.
+  Submitting a URL uses official oEmbed/API/captions only and never grants rights to download or copy footage.
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px;">
+      <button class="btn btn-sm" id="btn-mode-upload" onclick="setSubmitMode('upload')">Direct Authorized Upload</button>
+      <button class="btn btn-secondary btn-sm" id="btn-mode-url" onclick="setSubmitMode('url')">Supported Video URL</button>
+    </div>
+
+    <form id="submit-form" onsubmit="handleSubmit(event)">
+      <div id="panel-upload">
+        <label>Video File (.mp4, .mov, .webm, .mkv)</label>
+        <input id="f-file" type="file" accept=".mp4,.mov,.webm,.mkv,.m4v" />
+      </div>
+      <div id="panel-url" style="display:none;">
+        <label>Supported Video URL (YouTube, Vimeo, Loom, or HTTPS .mp4)</label>
+        <input id="f-url" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+      </div>
+
+      <label>Title (optional)</label>
+      <input id="f-title" type="text" placeholder="Linear Issues Workflow Demo" />
+
+      <div class="grid grid-2">
+        <div>
+          <label>Product Category</label>
+          <select id="f-category">
+            <option value="saas">SaaS</option>
+            <option value="devtools">Developer Tools</option>
+            <option value="ai">AI Product</option>
+            <option value="fintech">Fintech</option>
+            <option value="productivity">Productivity</option>
+          </select>
+        </div>
+        <div>
+          <label>Video Type</label>
+          <select id="f-vtype">
+            <option value="product_demo">Product Demo</option>
+            <option value="launch_video">Launch Video</option>
+            <option value="feature_reveal">Feature Reveal</option>
+            <option value="onboarding">Onboarding Walkthrough</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div>
+          <label>Workspace Visibility</label>
+          <select id="f-vis">
+            <option value="private">Private (Only Me)</option>
+            <option value="team">Private Team Corpus</option>
+          </select>
+        </div>
+        <div>
+          <label>Inference Key Mode</label>
+          <select id="f-pmode" onchange="toggleByok()">
+            <option value="managed">Platform Managed Credits (10 cr)</option>
+            <option value="byok">Optional BYOK (2 cr — Paid Tiers)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="byok-fields" style="display:none;">
+        <label>BYOK Whisper API Key (Ephemeral)</label>
+        <input id="f-byok-whisper" type="password" autocomplete="off" placeholder="sk-..." />
+        <label>BYOK Vision-Language API Key (Ephemeral)</label>
+        <input id="f-byok-vlm" type="password" autocomplete="off" placeholder="sk-..." />
+      </div>
+
+      <label>Attribution / Creator (optional)</label>
+      <input id="f-attr" type="text" placeholder="Acme Product Team" />
+
+      <div style="margin-top:12px;">
+        <label style="display:flex;align-items:center;color:var(--text);">
+          <input id="f-rights" type="checkbox" />
+          I confirm I am authorized to submit and analyze this reference.
+        </label>
+        <label style="display:flex;align-items:center;color:var(--text);">
+          <input id="f-optin" type="checkbox" />
+          Opt in to Contribute-to-Earn (+15 credits if eligible &amp; approved for shared corpus).
+        </label>
+      </div>
+
+      <p id="submit-err" class="muted" style="color:var(--bad);display:none;"></p>
+      <button type="submit" class="btn" style="width:100%;margin-top:14px;">Run 9-Stage Analysis</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Job Status &amp; Recent Submissions</h3>
+    <div id="job-status-box" class="muted">Submit a video to track the 9-stage pipeline live.</div>
+    <hr style="border-color:var(--border);margin:16px 0;" />
+    <div id="my-videos-list" class="muted">Sign in to view your private &amp; team reports.</div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let submitMode = "upload";
+function setSubmitMode(m) {
+  submitMode = m;
+  document.getElementById("panel-upload").style.display = m === "upload" ? "block" : "none";
+  document.getElementById("panel-url").style.display = m === "url" ? "block" : "none";
+  document.getElementById("btn-mode-upload").className = m === "upload" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+  document.getElementById("btn-mode-url").className = m === "url" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+}
+function toggleByok() {
+  const isByok = document.getElementById("f-pmode").value === "byok";
+  document.getElementById("byok-fields").style.display = isByok ? "block" : "none";
+}
+async function loadMyVideos() {
+  const res = await fetch("/v1/videos");
+  if (!res.ok) return;
+  const items = await res.json();
+  const box = document.getElementById("my-videos-list");
+  if (!items.length) { box.textContent = "No videos analyzed yet."; return; }
+  box.innerHTML = items.map(v => `
+    <div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <strong>${v.title}</strong> <span class="pill">${v.visibility}</span><br/>
+        <span class="muted">${v.duration_seconds}s · ${v.product_category}</span>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="/reports/${v.video_id}">Open Report</a>
+    </div>`).join("");
+}
+async function pollJob(jobId, videoId) {
+  const box = document.getElementById("job-status-box");
+  for (let i = 0; i < 40; i++) {
+    const res = await fetch(`/v1/jobs/${jobId}`);
+    if (!res.ok) break;
+    const job = await res.json();
+    box.innerHTML = `<strong>Job ${job.job_id}</strong> — <span class="pill">${job.status}</span><br/>
+      Stage: <code>${job.current_stage}</code> (${job.completed_stages.length}/9 stages)`;
+    if (job.status === "completed") {
+      box.innerHTML += `<br/><a class="btn btn-good btn-sm" style="margin-top:8px;" href="/reports/${videoId}">View Private Report</a>`;
+      loadMyVideos();
+      return;
+    }
+    if (job.status === "failed") {
+      box.innerHTML += `<p style="color:var(--bad);">${job.error_message}</p>`;
+      return;
+    }
+    await new Promise(r => setTimeout(r, 700));
+  }
+}
+async function handleSubmit(e) {
+  e.preventDefault();
+  const errEl = document.getElementById("submit-err");
+  errEl.style.display = "none";
+  let res;
+  if (submitMode === "upload") {
+    const file = document.getElementById("f-file").files[0];
+    if (!file) { errEl.textContent = "Select a video file."; errEl.style.display = "block"; return; }
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("title", document.getElementById("f-title").value);
+    fd.append("product_category", document.getElementById("f-category").value);
+    fd.append("video_type", document.getElementById("f-vtype").value);
+    fd.append("visibility", document.getElementById("f-vis").value);
+    fd.append("processing_mode", document.getElementById("f-pmode").value);
+    fd.append("byok_whisper_key", document.getElementById("f-byok-whisper").value);
+    fd.append("byok_vlm_key", document.getElementById("f-byok-vlm").value);
+    fd.append("attribution", document.getElementById("f-attr").value);
+    fd.append("rights_confirmed", document.getElementById("f-rights").checked);
+    fd.append("opt_in_contribute", document.getElementById("f-optin").checked);
+    res = await fetch("/v1/videos/upload", { method: "POST", body: fd });
+  } else {
+    res = await fetch("/v1/videos/url", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        url: document.getElementById("f-url").value,
+        title: document.getElementById("f-title").value || null,
+        product_category: document.getElementById("f-category").value,
+        video_type: document.getElementById("f-vtype").value,
+        visibility: document.getElementById("f-vis").value,
+        processing_mode: document.getElementById("f-pmode").value,
+        byok_whisper_key: document.getElementById("f-byok-whisper").value || null,
+        byok_vlm_key: document.getElementById("f-byok-vlm").value || null,
+        attribution: document.getElementById("f-attr").value,
+        rights_confirmed: document.getElementById("f-rights").checked,
+        opt_in_contribute: document.getElementById("f-optin").checked
+      })
+    });
+  }
+  const data = await res.json();
+  if (!res.ok) {
+    errEl.textContent = data.detail || "Submission failed.";
+    errEl.style.display = "block";
+    return;
+  }
+  pollJob(data.job_id, data.video_id);
+}
+loadMyVideos();
+</script>
+{% endblock %}

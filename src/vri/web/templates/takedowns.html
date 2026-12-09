@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Rights-Holder & DMCA Takedown Portal — VRI{% endblock %}
+{% block content %}
+<h1>Rights-Holder Reporting &amp; DMCA Takedown</h1>
+<div class="grid grid-2">
+  <div class="card">
+    <h3>Submit a Removal Request</h3>
+    <form onsubmit="submitTakedown(event)">
+      <label>Target Video ID (if known)</label>
+      <input id="td-vid" type="text" placeholder="vid_..." />
+      <label>Target Source URL (if known)</label>
+      <input id="td-url" type="url" placeholder="https://..." />
+      <label>Your Name</label>
+      <input id="td-name" type="text" required />
+      <label>Contact Email</label>
+      <input id="td-email" type="email" required />
+      <label>Rights-Holder Organization</label>
+      <input id="td-org" type="text" />
+      <label>Reason &amp; Ownership Statement</label>
+      <textarea id="td-reason" rows="3" required minlength="10"></textarea>
+      <button type="submit" class="btn" style="margin-top:12px;">Submit Takedown Request</button>
+    </form>
+    <p id="td-res" class="muted" style="margin-top:10px;"></p>
+  </div>
+  <div class="card">
+    <h3>Check Takedown Status</h3>
+    <div class="row">
+      <input id="td-lookup" type="text" placeholder="td_..." style="flex:1;" />
+      <button class="btn btn-secondary btn-sm" onclick="lookupTd()">Check</button>
+    </div>
+    <pre id="td-status-out" style="margin-top:12px;">Enter a takedown reference ID.</pre>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function submitTakedown(e) {
+  e.preventDefault();
+  const res = await fetch("/v1/takedowns", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      target_video_id: document.getElementById("td-vid").value || null,
+      target_source_url: document.getElementById("td-url").value || null,
+      reporter_name: document.getElementById("td-name").value,
+      reporter_email: document.getElementById("td-email").value,
+      rights_holder_org: document.getElementById("td-org").value,
+      reason: document.getElementById("td-reason").value
+    })
+  });
+  const data = await res.json();
+  document.getElementById("td-res").textContent = res.ok
+    ? `Logged: ${data.takedown_id} (${data.status})`
+    : (data.detail || "Submission failed.");
+}
+async function lookupTd() {
+  const id = document.getElementById("td-lookup").value.trim();
+  if (!id) return;
+  const res = await fetch(`/v1/takedowns/${id}`);
+  const data = await res.json();
+  document.getElementById("td-status-out").textContent = JSON.stringify(data, null, 2);
+}
+</script>
+{% endblock %}

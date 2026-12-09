@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Search Explorer — VRI{% endblock %}
+{% block content %}
+<h1>Hybrid Reference Explorer</h1>
+<div class="card" style="margin-bottom:18px;">
+  <form onsubmit="runSearch(event)">
+    <div class="grid grid-2">
+      <div>
+        <label>Semantic Intent Query</label>
+        <input id="q-text" type="text" placeholder="e.g. minimal UI with contextual zoom and clear product reveal" />
+      </div>
+      <div>
+        <label>Product Category</label>
+        <select id="q-cat">
+          <option value="">All Categories</option>
+          <option value="saas">SaaS</option>
+          <option value="devtools">Developer Tools</option>
+          <option value="ai">AI Product</option>
+          <option value="fintech">Fintech</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-3">
+      <div>
+        <label>Narrative Role</label>
+        <select id="q-role">
+          <option value="">Any Role</option>
+          <option value="hook">Hook</option>
+          <option value="problem">Problem</option>
+          <option value="reveal">Reveal</option>
+          <option value="demonstration">Demonstration</option>
+          <option value="benefit_proof">Benefit / Proof</option>
+          <option value="close">Close</option>
+        </select>
+      </div>
+      <div>
+        <label>Visual Technique</label>
+        <input id="q-tech" type="text" placeholder="e.g. zoom, cursor" />
+      </div>
+      <div>
+        <label>Max Duration (sec)</label>
+        <input id="q-maxdur" type="number" step="0.5" placeholder="e.g. 6" />
+      </div>
+    </div>
+    <button type="submit" class="btn" style="margin-top:12px;">Search References (1 credit)</button>
+  </form>
+</div>
+
+<div class="grid grid-2">
+  <div id="search-results" class="card"><span class="muted">Run a search to discover timestamped reference sequences.</span></div>
+  <div class="card">
+    <h3>Export Video Design Spec</h3>
+    <label>Target Product Description</label>
+    <input id="spec-product" type="text" value="B2B AI Workflow Copilot" />
+    <label>Format</label>
+    <select id="spec-fmt">
+      <option value="markdown">Markdown</option>
+      <option value="json">Structured JSON</option>
+    </select>
+    <pre id="spec-output" style="margin-top:12px;min-height:220px;">Select a sequence hit on the left to export an adapted design spec.</pre>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function runSearch(e) {
+  e.preventDefault();
+  const body = {
+    query: document.getElementById("q-text").value,
+    filters: {
+      product_category: document.getElementById("q-cat").value || null,
+      narrative_role: document.getElementById("q-role").value || null,
+      visual_technique: document.getElementById("q-tech").value || null,
+      max_duration: document.getElementById("q-maxdur").value ? Number(document.getElementById("q-maxdur").value) : null
+    },
+    limit: 15
+  };
+  const res = await fetch("/v1/references/search", {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  const box = document.getElementById("search-results");
+  const data = await res.json();
+  if (!res.ok) {
+    box.innerHTML = `<p style="color:var(--bad);">${data.detail || "Sign in or provide an API key."}</p>`;
+    return;
+  }
+  if (!data.items.length) {
+    box.innerHTML = `<p class="muted">No matching sequences found.</p>`;
+    return;
+  }
+  box.innerHTML = data.items.map(h => `
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+      <div class="row" style="justify-content:space-between;">
+        <strong>${h.video_title}</strong>
+        <span class="pill">${h.narrative_role} · ${h.start_time}s–${h.end_time}s · Score ${h.score}</span>
+      </div>
+      <p style="margin:6px 0;">${h.why_it_works}</p>
+      <p class="muted" style="margin:4px 0;">Rationale: ${h.match_rationale}</p>
+      <div class="row">
+        <a class="btn btn-secondary btn-sm" href="/reports/${h.video_id}">Report</a>
+        <button class="btn btn-sm" onclick="exportSpec('${h.sequence_id}')">Export Design Spec (2 cr)</button>
+      </div>
+    </div>`).join("");
+}
+async function exportSpec(seqId) {
+  const res = await fetch("/v1/design-spec/export", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      reference_ids: [seqId],
+      target_product: document.getElementById("spec-product").value,
+      constraints: { target_duration_seconds: 30, aspect_ratio: "16:9" },
+      format: document.getElementById("spec-fmt").value
+    })
+  });
+  const data = await res.json();
+  const out = document.getElementById("spec-output");
+  if (!res.ok) { out.textContent = data.detail || "Export failed."; return; }
+  out.textContent = data.markdown ? data.markdown : JSON.stringify(data.spec, null, 2);
+}
+</script>
+{% endblock %}
